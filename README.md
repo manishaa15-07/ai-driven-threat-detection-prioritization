@@ -68,3 +68,52 @@ This section has moved here: [https://facebook.github.io/create-react-app/docs/d
 ### `npm run build` fails to minify
 
 This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+
+# AI-Driven Threat Detection
+
+## Project Setup
+
+### Backend Setup
+1. Navigate to the backend directory
+   ```
+   cd ai-driven-threat-detection-backend
+   ```
+
+2. Install dependencies
+   ```
+   pip install -r requirements.txt
+   ```
+
+3. Run the Flask server
+   ```
+   python -m app.main
+   ```
+   The server will run on http://localhost:5000
+
+### Frontend Setup
+1. Navigate to the frontend directory
+   ```
+   cd ai-driven-threat-detection-prioritization
+   ```
+
+2. Install dependencies
+   ```
+   npm install
+   ```
+
+3. Run the React development server
+   ```
+   npm start
+   ```
+   The app will run on http://localhost:3000
+
+## Environment Configuration
+- Backend: No environment variables needed by default
+- Frontend: Create a `.env` file with `REACT_APP_API_URL` pointing to your backend
+
+## Collaborative Development
+When pushing to GitHub:
+1. Each team member should clone both repositories
+2. Follow the setup instructions above
+3. The frontend connects to the backend via the API_URL in the .env file
+4. Each developer can run both services locally

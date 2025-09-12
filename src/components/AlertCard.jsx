@@ -1,15 +1,63 @@
 // src/components/AlertCard.jsx
 import React, { useMemo, useState } from "react";
 
-const riskBadgeClasses = (risk) => {
-    if (risk >= 85) return "bg-red-600 text-white";
-    if (risk >= 70) return "bg-orange-500 text-white";
-    if (risk >= 40) return "bg-yellow-300 text-black";
-    return "bg-green-500 text-white";
+const getPriorityColor = (priorityLevel) => {
+    if (priorityLevel.includes('CRITICAL')) return {
+        bg: 'bg-red-50 border-red-200',
+        text: 'text-red-800',
+        badge: 'bg-red-600 text-white',
+        icon: '🔴'
+    };
+    if (priorityLevel.includes('HIGH')) return {
+        bg: 'bg-orange-50 border-orange-200',
+        text: 'text-orange-800',
+        badge: 'bg-orange-500 text-white',
+        icon: '🟡'
+    };
+    if (priorityLevel.includes('MEDIUM')) return {
+        bg: 'bg-yellow-50 border-yellow-200',
+        text: 'text-yellow-800',
+        badge: 'bg-yellow-400 text-black',
+        icon: '🟠'
+    };
+    return {
+        bg: 'bg-green-50 border-green-200',
+        text: 'text-green-800',
+        badge: 'bg-green-500 text-white',
+        icon: '🟢'
+    };
+};
+
+const getRiskColor = (risk) => {
+    if (risk >= 80) return 'text-red-600 font-bold';
+    if (risk >= 60) return 'text-orange-600 font-semibold';
+    if (risk >= 40) return 'text-yellow-600 font-medium';
+    return 'text-green-600 font-medium';
+};
+
+const getPredictionColor = (prediction) => {
+    if (prediction === 'Malicious') return {
+        bg: 'bg-red-100 border-red-300',
+        text: 'text-red-800',
+        badge: 'bg-red-600 text-white',
+        icon: '🚨'
+    };
+    if (prediction === 'Suspicious') return {
+        bg: 'bg-yellow-100 border-yellow-300',
+        text: 'text-yellow-800',
+        badge: 'bg-yellow-500 text-black',
+        icon: '⚠️'
+    };
+    return {
+        bg: 'bg-green-100 border-green-300',
+        text: 'text-green-800',
+        badge: 'bg-green-500 text-white',
+        icon: '✅'
+    };
 };
 
 const Pill = ({ children, className = "" }) => (
-    <span className={`px-2 py-1 text-xs font-semibold rounded-full ${className}`}>{children}</span>
+    <span className={`px-3 py-1 text-xs font-semibold rounded-full ${className}`}>{children}</span>
 );
 
 // Enhanced alert card
@@ -24,14 +72,30 @@ const AlertCard = ({ alert, alerts = [], columns = [] }) => {
         return [];
     }, [alert, alerts]);
 
+    // Debug logging
+    React.useEffect(() => {
+        if (alertList.length > 0) {
+            console.log('AlertCard received data:', alertList.slice(0, 3));
+            console.log('First alert prediction:', alertList[0]?.prediction);
+        }
+    }, [alertList]);
+
     const summary = useMemo(() => {
-        if (!alertList.length) return { total: 0, high: 0, medium: 0, low: 0, avg: 0 };
+        if (!alertList.length) return {
+            total: 0, critical: 0, high: 0, medium: 0, low: 0, avg: 0,
+            malicious: 0, normal: 0, avgRisk: 0, maxRisk: 0
+        };
         const total = alertList.length;
-        const high = alertList.filter((a) => a.risk >= 70).length;
-        const medium = alertList.filter((a) => a.risk >= 40 && a.risk < 70).length;
-        const low = alertList.filter((a) => a.risk < 40).length;
-        const avg = Math.round(alertList.reduce((acc, a) => acc + (Number(a.risk) || 0), 0) / total);
-        return { total, high, medium, low, avg };
+        const critical = alertList.filter((a) => a.priority_level?.includes('CRITICAL')).length;
+        const high = alertList.filter((a) => a.priority_level?.includes('HIGH')).length;
+        const medium = alertList.filter((a) => a.priority_level?.includes('MEDIUM')).length;
+        const low = alertList.filter((a) => a.priority_level?.includes('LOW')).length;
+        const malicious = alertList.filter((a) => a.prediction === 'Malicious').length;
+        const suspicious = alertList.filter((a) => a.prediction === 'Suspicious').length;
+        const normal = alertList.filter((a) => a.prediction === 'Normal').length;
+        const avgRisk = Math.round(alertList.reduce((acc, a) => acc + (Number(a.risk) || 0), 0) / total);
+        const maxRisk = Math.max(...alertList.map(a => Number(a.risk) || 0));
+        return { total, critical, high, medium, low, avg: avgRisk, malicious, suspicious, normal, avgRisk, maxRisk };
     }, [alertList]);
 
     const topSources = useMemo(() => {
@@ -59,35 +123,66 @@ const AlertCard = ({ alert, alerts = [], columns = [] }) => {
     if (!alertList.length) return null;
 
     return (
-        <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
+        <div className="rounded-xl border border-slate-200 bg-white shadow-lg overflow-hidden">
             {/* Header */}
             <div className="bg-gradient-to-r from-slate-900 to-slate-700 px-4 sm:px-6 py-4 text-white flex items-center justify-between">
                 <div>
-                    <h3 className="text-base sm:text-lg font-semibold tracking-tight">Uploaded Threat Summary</h3>
-                    <p className="text-xs text-slate-300">Consolidated view of all uploaded alerts</p>
+                    <h3 className="text-base sm:text-lg font-semibold tracking-tight">🛡️ AI Threat Analysis Results</h3>
+                    <p className="text-xs text-slate-300">Real-time threat detection and prioritization</p>
                 </div>
-                <Pill className={`ml-2 ${riskBadgeClasses(summary.avg)}`}>Avg Risk {summary.avg}</Pill>
+                <div className="flex items-center gap-2">
+                    <Pill className={`${getRiskColor(summary.avgRisk).replace('text-', 'bg-').replace('font-bold', 'text-white').replace('font-semibold', 'text-white').replace('font-medium', 'text-white')}`}>
+                        Avg Risk {summary.avgRisk}%
+                    </Pill>
+                    <Pill className="bg-blue-500 text-white">
+                        {summary.malicious} Threats
+                    </Pill>
+                </div>
             </div>
 
             {/* Body */}
             <div className="p-4 sm:p-6 space-y-6">
-                {/* Metrics */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {/* Enhanced Metrics */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                    <div className="rounded-lg border border-red-200 p-4 bg-red-50">
+                        <div className="text-xs uppercase text-red-600 font-semibold">🔴 Critical</div>
+                        <div className="text-2xl font-bold text-red-700">{summary.critical}</div>
+                    </div>
+                    <div className="rounded-lg border border-orange-200 p-4 bg-orange-50">
+                        <div className="text-xs uppercase text-orange-600 font-semibold">🟡 High</div>
+                        <div className="text-2xl font-bold text-orange-700">{summary.high}</div>
+                    </div>
+                    <div className="rounded-lg border border-yellow-200 p-4 bg-yellow-50">
+                        <div className="text-xs uppercase text-yellow-600 font-semibold">🟠 Medium</div>
+                        <div className="text-2xl font-bold text-yellow-700">{summary.medium}</div>
+                    </div>
+                    <div className="rounded-lg border border-green-200 p-4 bg-green-50">
+                        <div className="text-xs uppercase text-green-600 font-semibold">🟢 Low</div>
+                        <div className="text-2xl font-bold text-green-700">{summary.low}</div>
+                    </div>
+                </div>
+
+                {/* Additional Stats */}
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
                     <div className="rounded-lg border border-slate-200 p-3 bg-slate-50">
-                        <div className="text-[10px] uppercase text-slate-500">Total Alerts</div>
+                        <div className="text-xs uppercase text-slate-500">Total Records</div>
                         <div className="text-xl font-semibold">{summary.total}</div>
                     </div>
-                    <div className="rounded-lg border border-slate-200 p-3 bg-slate-50">
-                        <div className="text-[10px] uppercase text-slate-500">High</div>
-                        <div className="text-xl font-semibold">{summary.high}</div>
+                    <div className="rounded-lg border border-red-200 p-3 bg-red-50">
+                        <div className="text-xs uppercase text-red-500">🚨 Malicious</div>
+                        <div className="text-xl font-semibold text-red-600">{summary.malicious}</div>
+                    </div>
+                    <div className="rounded-lg border border-yellow-200 p-3 bg-yellow-50">
+                        <div className="text-xs uppercase text-yellow-500">⚠️ Suspicious</div>
+                        <div className="text-xl font-semibold text-yellow-600">{summary.suspicious}</div>
+                    </div>
+                    <div className="rounded-lg border border-green-200 p-3 bg-green-50">
+                        <div className="text-xs uppercase text-green-500">✅ Normal</div>
+                        <div className="text-xl font-semibold text-green-600">{summary.normal}</div>
                     </div>
                     <div className="rounded-lg border border-slate-200 p-3 bg-slate-50">
-                        <div className="text-[10px] uppercase text-slate-500">Medium</div>
-                        <div className="text-xl font-semibold">{summary.medium}</div>
-                    </div>
-                    <div className="rounded-lg border border-slate-200 p-3 bg-slate-50">
-                        <div className="text-[10px] uppercase text-slate-500">Low</div>
-                        <div className="text-xl font-semibold">{summary.low}</div>
+                        <div className="text-xs uppercase text-slate-500">Max Risk</div>
+                        <div className={`text-xl font-semibold ${getRiskColor(summary.maxRisk)}`}>{summary.maxRisk}%</div>
                     </div>
                 </div>
 
@@ -119,39 +214,55 @@ const AlertCard = ({ alert, alerts = [], columns = [] }) => {
                     </div>
                 </div>
 
-                {/* Recent items preview */}
+                {/* Individual Alert Cards */}
                 <div className="rounded-lg border border-slate-200 overflow-hidden">
-                    <div className="px-4 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-                        <div className="text-xs font-semibold">Recent Alerts</div>
-                        <button className="text-xs text-slate-600 hover:text-slate-900" onClick={() => setShowPreview((v) => !v)}>
-                            {showPreview ? 'Hide' : 'Show'} preview
+                    <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                        <div className="text-sm font-semibold text-slate-700">Individual Threat Analysis</div>
+                        <button className="text-xs text-slate-600 hover:text-slate-900 px-3 py-1 rounded bg-white border" onClick={() => setShowPreview((v) => !v)}>
+                            {showPreview ? 'Hide Details' : 'Show Details'}
                         </button>
                     </div>
                     {showPreview && (
-                        <div className="overflow-auto">
-                            <table className="min-w-full text-left text-xs">
-                                <thead className="bg-white">
-                                    <tr>
-                                        {['id', 'title', 'risk', 'timestamp', 'source', 'asset'].map((col) => (
-                                            <th key={col} className="px-3 py-2 font-medium text-slate-600 whitespace-nowrap">{col}</th>
-                                        ))}
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {alertList.slice(0, 10).map((a) => (
-                                        <tr key={a.id} className="border-t border-slate-100">
-                                            <td className="px-3 py-2">{a.id}</td>
-                                            <td className="px-3 py-2 max-w-[20rem] truncate" title={a.title}>{a.title}</td>
-                                            <td className="px-3 py-2">
-                                                <Pill className={riskBadgeClasses(Number(a.risk) || 0)}>{a.risk}</Pill>
-                                            </td>
-                                            <td className="px-3 py-2">{a.timestamp}</td>
-                                            <td className="px-3 py-2">{a.source || '—'}</td>
-                                            <td className="px-3 py-2">{a.asset || '—'}</td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
+                        <div className="max-h-96 overflow-y-auto">
+                            {alertList.slice(0, 10).map((a) => {
+                                const priorityColors = getPriorityColor(a.priority_level || 'LOW');
+                                return (
+                                    <div key={a.id} className={`border-b border-slate-100 p-4 ${priorityColors.bg}`}>
+                                        <div className="flex items-start justify-between mb-2">
+                                            <div className="flex items-center gap-2">
+                                                <span className="text-lg">{priorityColors.icon}</span>
+                                                <div>
+                                                    <div className="font-semibold text-sm">{a.title || `Alert #${a.id}`}</div>
+                                                    <div className="text-xs text-slate-500">{a.timestamp}</div>
+                                                </div>
+                                            </div>
+                                            <div className="flex items-center gap-2">
+                                                <Pill className={priorityColors.badge}>{a.priority_level || 'LOW'}</Pill>
+                                                <span className={`text-sm font-semibold ${getRiskColor(Number(a.risk) || 0)}`}>
+                                                    {a.risk}%
+                                                </span>
+                                            </div>
+                                        </div>
+                                        <div className="grid grid-cols-2 gap-4 text-xs">
+                                            <div>
+                                                <span className="font-medium text-slate-600">Prediction:</span>
+                                                <span className={`ml-1 ${getPredictionColor(a.prediction).text} font-semibold`}>
+                                                    {a.prediction}
+                                                </span>
+                                            </div>
+                                            <div>
+                                                <span className="font-medium text-slate-600">Attack Type:</span>
+                                                <span className="ml-1 text-slate-700">{a.attack_type || 'Unknown'}</span>
+                                            </div>
+                                        </div>
+                                        {a.description && (
+                                            <div className="mt-2 text-xs text-slate-600 bg-white p-2 rounded border">
+                                                <span className="font-medium">AI Analysis:</span> {a.description}
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            })}
                         </div>
                     )}
                 </div>

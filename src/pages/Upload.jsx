@@ -3,6 +3,9 @@ import Sidebar from '../components/Sidebar';
 import Navbar from '../components/Navbar';
 import UploadZone from '../components/UploadZone';
 import AlertCard from '../components/AlertCard';
+import LoadingSpinner from '../components/LoadingSpinner';
+import AnalysisProgress from '../components/AnalysisProgress';
+import api from '../services/api';
 import { useData } from '../context/DataContext';
 
 function Upload() {
@@ -10,7 +13,15 @@ function Upload() {
     const [dragOver, setDragOver] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
     const [successMessage, setSuccessMessage] = useState('');
+    const [isLoading, setIsLoading] = useState(false);
+    const [progress, setProgress] = useState(0);
+    const [currentStep, setCurrentStep] = useState('');
     const fileInputRef = useRef(null);
+
+    // Debug logging
+    React.useEffect(() => {
+        console.log('Progress state changed:', { isLoading, progress, currentStep });
+    }, [isLoading, progress, currentStep]);
 
     const handleBrowseClick = () => {
         if (fileInputRef.current) {
@@ -101,34 +112,72 @@ function Upload() {
         ...r
     }));
 
+
     const onFiles = useCallback(async (fileList) => {
         setErrorMessage('');
         setSuccessMessage('');
         const file = fileList && fileList[0];
         if (!file) return;
-        const ext = file.name.split('.').pop().toLowerCase();
-        const text = await file.text();
+
+        setIsLoading(true);
+        setProgress(0);
+        setCurrentStep('Starting analysis...');
+
         try {
-            let rows = [];
-            if (ext === 'json') {
-                const json = JSON.parse(text);
-                rows = Array.isArray(json) ? json : (Array.isArray(json.data) ? json.data : []);
-                if (!Array.isArray(rows)) throw new Error('JSON must be an array of objects');
-            } else if (ext === 'csv') {
-                const parsed = parseCSV(text);
-                rows = parsed.rows;
-                setColumns(['id', 'risk', ...parsed.headers]);
-            } else {
-                setErrorMessage('Unsupported file type. Please upload .csv or .json');
-                return;
+            // Simulate progress steps with colors
+            const progressSteps = [
+                { step: 'Uploading file...', progress: 20 },
+                { step: 'Processing data...', progress: 40 },
+                { step: 'Running AI analysis...', progress: 60 },
+                { step: 'Calculating risk scores...', progress: 80 },
+                { step: 'Generating explanations...', progress: 90 },
+                { step: 'Finalizing results...', progress: 100 }
+            ];
+
+            // Simulate progress
+            for (const { step, progress: stepProgress } of progressSteps) {
+                console.log(`Setting step: ${step}, progress: ${stepProgress}`);
+                setCurrentStep(step);
+                setProgress(stepProgress);
+                await new Promise(resolve => setTimeout(resolve, 300));
             }
 
-            const alertsWithRisk = withRisk(rows);
-            setAlerts(alertsWithRisk);
-            setSuccessMessage(`Successfully uploaded ${file.name}`);
+            // Send to backend for real analysis
+            const data = await api.analyzeCsv(file);
+            const results = data.results || [];
+
+            // Debug logging
+            console.log('Backend response:', data);
+            console.log('First few results:', results.slice(0, 3));
+
+            // Map backend results to the AlertCard expected shape with enhanced data
+            const mapped = results.map((r) => ({
+                id: r.record_id,
+                risk: Number(r.risk_score) || 0,
+                title: `${r.prediction} - ${r.attack_type}`,
+                timestamp: r.timestamp,
+                description: r.explanation,
+                source: r.attack_type,
+                asset: r.priority_level,
+                prediction: r.prediction,
+                attack_type: r.attack_type,
+                priority_level: r.priority_level,
+                priority_score: r.priority_score,
+            }));
+
+            // Debug: Log the mapped data
+            console.log('Mapped data for AlertCard:', mapped.slice(0, 3));
+
+            setAlerts(mapped);
+            setColumns(['id', 'risk', 'title', 'timestamp', 'source', 'asset', 'prediction', 'attack_type', 'priority_level']);
+            setSuccessMessage(`✅ Analysis complete! Processed ${file.name}: ${results.length} records analyzed`);
         } catch (err) {
-            setErrorMessage('Failed to parse file. Ensure it is valid CSV or JSON.');
+            setErrorMessage(`❌ Analysis failed: ${err.message || 'Failed to analyze file.'}`);
             console.error(err);
+        } finally {
+            setIsLoading(false);
+            setProgress(0);
+            setCurrentStep('');
         }
     }, [setAlerts, setColumns]);
 
@@ -154,23 +203,33 @@ function Upload() {
                         onChange={onChange}
                     />
                     <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+
                         <UploadZone
                             dragOver={dragOver}
                             setDragOver={setDragOver}
                             onDrop={onDrop}
                             onBrowse={() => fileInputRef.current?.click()}
                         />
-                        {errorMessage && <p className="mt-2 text-sm text-red-600">{errorMessage}</p>}
-                        {successMessage && <p className="mt-2 text-sm text-green-600">{successMessage}</p>}
 
-                        {/* Single consolidated alert card showing all data */}
+                        {/* Loading or Results */}
                         <div className="mt-6">
                             {alerts && alerts.length > 0 ? (
                                 <AlertCard alerts={alerts} />
                             ) : (
-                                <p className="text-gray-500">No alerts yet. Upload a file to generate alerts.</p>
+                                <div className="text-center py-12 bg-slate-50 rounded-lg border border-slate-200">
+                                    <div className="text-6xl mb-4">🛡️</div>
+                                    <h3 className="text-lg font-semibold text-slate-700 mb-2">Ready for Threat Analysis</h3>
+                                    <p className="text-slate-500">Upload a CSV file to begin AI-powered threat detection and prioritization</p>
+                                </div>
                             )}
                         </div>
+
+                        {/* Progress Modal */}
+                        <AnalysisProgress
+                            isAnalyzing={isLoading}
+                            progress={progress}
+                            currentStep={currentStep}
+                        />
                     </div>
                 </main>
             </div>

@@ -10,8 +10,8 @@ function Navbar({ onUploadClick }) {
         <header className="sticky top-0 z-10 bg-white/80 backdrop-blur supports-[backdrop-filter]:bg-white/60 border-b border-slate-200">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex items-center justify-between">
                 <div>
-                    <h2 className="text-xl font-semibold">{pathname === '/upload' ? 'Upload Data' : 'Threat Overview'}</h2>
-                    <p className="text-xs text-slate-500">{pathname === '/upload' ? 'Upload CSV/JSON security data' : 'Upload logs or behavioral data to begin'}</p>
+                    <h2 className="text-xl font-semibold">{pathname === '/upload' ? 'Threat Analysis' : 'Threat Overview'}</h2>
+                    <p className="text-xs text-slate-500">{pathname === '/upload' ? 'Upload CSV files for AI-powered threat detection' : 'Monitor security threats and analyze network traffic'}</p>
                 </div>
                 <nav className="flex items-center gap-2 text-sm">
                     <Link to="/dashboard" className={`px-3 py-2 rounded-md ${pathname === '/dashboard' ? 'bg-slate-900 text-white' : 'text-slate-700 border border-slate-300 hover:bg-slate-50'}`}>Dashboard</Link>
